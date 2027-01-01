@@ -128,3 +128,18 @@ def test_publisher_gets_direct_and_audit_flags(direct):
     js(direct.base, "/api/send", {"id": iid, "music_consent": True, "mode": "direct", "privacy_level": "SELF_ONLY"})
     wait(direct.base, iid)
     assert seen["direct_enabled"] is True and seen["audited"] is False
+
+
+def test_ai_label_is_the_creators_choice(direct):
+    from tt_poster.draft import Caption
+    from tt_poster.publisher import build_post_info
+    iid = direct.item["id"]
+    code, _ = js(direct.base, "/api/send", {"id": iid, "music_consent": True, "mode": "direct",
+                                            "privacy_level": "SELF_ONLY", "ai_generated": True})
+    assert code == 200 and wait(direct.base, iid)["done"]
+    s = direct.queue.get(iid)["post_settings"]
+    assert s["ai_generated"] is True
+    cap = Caption(text="hi", hashtags=[], facts_used=[])
+    assert build_post_info(cap, s, None, ai_generated=False)["is_aigc"] is True
+    assert build_post_info(cap, {**s, "ai_generated": False}, None, ai_generated=True)["is_aigc"] is False
+    assert build_post_info(cap, {"privacy_level": "SELF_ONLY"}, None, ai_generated=True)["is_aigc"] is True

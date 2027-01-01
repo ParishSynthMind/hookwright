@@ -56,6 +56,7 @@ li.ok{color:var(--ok)} li.error{color:var(--bad)} li.warning{color:#b26a00}
 .dp .row label{display:flex;gap:7px;align-items:center}
 .dp label.off{color:#9aa0ab}
 .switch{display:flex;gap:10px;align-items:center;font-weight:600}
+.warn-note{background:#fff4e5;border-left:4px solid #b26a00;padding:8px 12px;border-radius:6px;margin:8px 0;font-size:.93rem}
 .label-note{background:#eefaf1;border-left:4px solid var(--ok);padding:8px 12px;border-radius:6px;margin:8px 0;font-size:.93rem}
 .statement{font-size:.95rem;margin:12px 0}
 .hide{display:none}
@@ -122,19 +123,24 @@ footer a{color:#fff;margin-right:16px}
 <div class="count" id="dpLimit"></div></div>
 <div class="dp"><h3><label for="dpPrivacy">Who can view this video</label></h3>
 <select id="dpPrivacy"><option value="" selected disabled>Choose who can view this video</option></select>
-<div class="count" id="dpAudit"></div></div>
+<div class="count" id="dpAudit"></div>
+<div class="warn-note hide" id="dpPrivNote"></div></div>
 <div class="dp"><h3>Allow users to</h3>
 <div class="row"><label id="lComment"><input type="checkbox" id="dpComment"> Comment</label>
 <label id="lDuet"><input type="checkbox" id="dpDuet"> Duet</label>
 <label id="lStitch"><input type="checkbox" id="dpStitch"> Stitch</label></div></div>
 <div class="dp"><label class="switch"><input type="checkbox" id="dpDisclose"> Disclose video content</label>
-<div class="count">Turn on to disclose that this video promotes goods or services in exchange for something of value.</div>
+<div class="count">Turn on to indicate that this content promotes yourself, a brand, a product or a service. Off by default.</div>
 <div id="dpDiscloseBox" class="hide">
 <div class="row"><label><input type="checkbox" id="dpYourBrand"> Your brand <span class="count">(you are promoting yourself or your own business)</span></label></div>
 <div class="row"><label id="lBranded"><input type="checkbox" id="dpBranded"> Branded content <span class="count">(you are promoting another brand or a third party)</span></label></div>
+<div class="warn-note hide" id="dpBrandedNote">Branded content visibility cannot be set to private.</div>
 <div class="label-note hide" id="dpLabel"></div>
+<div class="warn-note hide" id="dpNeedType">You need to indicate if your content promotes yourself, a third party, or both.</div>
 </div></div>
-<div class="label-note hide" id="dpAigc">This video will be labelled <b>Creator labelled as AI-generated</b> on TikTok.</div>
+<div class="dp"><label class="switch"><input type="checkbox" id="dpAi"> AI-generated content</label>
+<div class="count">Turn on if this video was made or substantially edited with AI.</div>
+<div class="label-note hide" id="dpAigc">This video will be labelled <b>Creator labelled as AI-generated</b> on TikTok.</div></div>
 <p class="statement" id="dpStatement"></p>
 <p class="count">After you post, it may take a few minutes for the video to process and be visible on your profile.</p>
 <button class="btn gold" id="btnPost" disabled>Post to TikTok</button>
@@ -146,7 +152,7 @@ footer a{color:#fff;margin-right:16px}
 <div class="panel hide" id="progress">
 <h2 id="progTitle">Uploading to TikTok</h2>
 <div class="log" id="log"></div>
-<p id="finishDirect" class="hide">Posted. It may take a few minutes for the video to process and be visible on your profile.</p>
+<p id="finishDirect" class="hide">Posted. It may take a few minutes for the video to process and be visible on your profile. <a id="profileLink" href="https://www.tiktok.com/" target="_blank" rel="noopener">Open my TikTok profile</a></p>
 <p id="finish" class="hide">Open the TikTok app and tap the notification <b>"Your video is ready"</b> in your inbox to finish the post: paste the caption, choose the settings and post it.</p>
 </div>
 </div></main>
@@ -180,7 +186,7 @@ function render(){
     var li = document.createElement('li'); li.className = c.severity; li.textContent = (c.severity === 'ok' ? '' : c.severity.toUpperCase() + ': ') + c.message; return li.outerHTML; }).join('');
   $('agree').checked = false; $('btnSend').disabled = true; $('sendErr').textContent = '';
   if (DIRECT){ ['dpComment','dpDuet','dpStitch','dpDisclose','dpYourBrand','dpBranded'].forEach(function(id){ $(id).checked = false; });
-    $('dpPrivacy').selectedIndex = 0; show('dpAigc', !!d.ai_generated); if (creator) dpUpdate(); }
+    $('dpPrivacy').selectedIndex = 0; $('dpAi').checked = !!d.ai_generated; if (creator) dpUpdate(); }
   Array.prototype.forEach.call($('draftList').children, function(b){ b.classList.toggle('sel', b.dataset.id === d.id); });
 }
 function loadDrafts(){
@@ -232,7 +238,7 @@ function boot(){
       if (s.account.avatar_url) $('avatar').src = s.account.avatar_url; else $('avatar').remove();
       if (DIRECT){ show('inboxBox', false); show('directBox', true); }
       show('account', true); show('reviewPanel', true); step(2);
-      loadDrafts().then(function(){ if (DIRECT && current){ show('dpAigc', !!current.ai_generated); loadCreator(); } });
+      loadDrafts().then(function(){ if (DIRECT && current) loadCreator(); });
     }).catch(function(e){ show('connect', true); $('connectErr').textContent = e.message; });
   });
 }
@@ -276,11 +282,11 @@ function loadCreator(){
   return call('/api/creator').then(function(c){
     creator = c;
     $('dpNick').textContent = c.nickname || c.username;
+    $('profileLink').href = 'https://www.tiktok.com/@' + encodeURIComponent(c.username || '');
     $('dpLimit').textContent = 'Videos up to ' + c.max_video_post_duration_sec + ' seconds can be posted to this account.';
     var sel = $('dpPrivacy'); sel.length = 1; sel.selectedIndex = 0;
     c.privacy_level_options.forEach(function(v){
       var o = document.createElement('option'); o.value = v; o.textContent = PRIV[v] || v;
-      if (!AUDITED && v !== 'SELF_ONLY'){ o.disabled = true; o.textContent += ' (after TikTok audits this app)'; }
       sel.appendChild(o); });
     $('dpAudit').textContent = AUDITED ? '' : 'Until TikTok audits this app, TikTok only allows "Only me" posts from it.';
     [['comment','Comment'],['duet','Duet'],['stitch','Stitch']].forEach(function(k){
@@ -294,7 +300,9 @@ function dpUpdate(){
   var priv = $('dpPrivacy').value, disc = $('dpDisclose').checked, yb = $('dpYourBrand').checked, br = $('dpBranded').checked;
   show('dpDiscloseBox', disc);
   var only = Array.prototype.filter.call($('dpPrivacy').options, function(o){ return o.value === 'SELF_ONLY'; })[0];
-  if (only){ only.disabled = disc && br; only.title = (disc && br) ? 'Branded content visibility cannot be set to private.' : ''; }
+  if (only){ only.disabled = disc && br; only.title = (disc && br) ? 'Branded content visibility cannot be set to private.' : '';
+    only.textContent = (disc && br) ? 'Only me (not available for branded content)' : 'Only me'; }
+  show('dpBrandedNote', (disc && br) || (disc && priv === 'SELF_ONLY'));
   $('dpBranded').disabled = priv === 'SELF_ONLY';
   $('lBranded').title = priv === 'SELF_ONLY' ? 'Branded content visibility cannot be set to private.' : '';
   $('lBranded').classList.toggle('off', priv === 'SELF_ONLY');
@@ -308,11 +316,16 @@ function dpUpdate(){
     : "By posting, you agree to TikTok's <a href='" + $('musicLink').href + "' target='_blank' rel='noopener'>Music Usage Confirmation</a>.";
   var tooLong = creator && $('preview').duration && $('preview').duration > creator.max_video_post_duration_sec;
   var needType = disc && !yb && !br;
-  $('btnPost').disabled = !creator || !priv || needType || tooLong;
+  show('dpNeedType', needType);
+  show('dpAigc', $('dpAi').checked);
+  var notYet = !AUDITED && priv && priv !== 'SELF_ONLY';
+  $('dpPrivNote').textContent = notYet ? '"' + (PRIV[priv] || priv) + '" is available once TikTok audits this app. Until then TikTok only accepts "Only me" posts from it, so Post stays off for this choice.' : '';
+  show('dpPrivNote', !!notYet);
+  $('btnPost').disabled = !creator || !priv || needType || tooLong || notYet;
   $('btnPost').title = needType ? 'You need to indicate if your content promotes yourself, a third party, or both.' : '';
   $('sendErr').textContent = tooLong ? 'This video is longer than this account can post (' + creator.max_video_post_duration_sec + ' seconds).' : '';
 }
-['dpPrivacy','dpDisclose','dpYourBrand','dpBranded'].forEach(function(id){ $(id).addEventListener('change', function(){ dpUpdate(); if ($('dpPrivacy').value) step(3); }); });
+['dpPrivacy','dpDisclose','dpYourBrand','dpBranded','dpAi'].forEach(function(id){ $(id).addEventListener('change', function(){ dpUpdate(); if ($('dpPrivacy').value) step(3); }); });
 $('preview').addEventListener('loadedmetadata', function(){ if (DIRECT) dpUpdate(); });
 $('btnPost').onclick = function(){
   $('btnPost').disabled = true; $('sendErr').textContent = '';
@@ -320,7 +333,8 @@ $('btnPost').onclick = function(){
   startSend({id: current.id, text: $('caption').value, mode: 'direct', music_consent: true, branded_consent: br,
     privacy_level: $('dpPrivacy').value, allow_comment: $('dpComment').checked, allow_duet: $('dpDuet').checked,
     allow_stitch: $('dpStitch').checked, disclose_commercial: $('dpDisclose').checked,
-    your_brand: $('dpDisclose').checked && $('dpYourBrand').checked, branded_content: br}, $('btnPost'));
+    your_brand: $('dpDisclose').checked && $('dpYourBrand').checked, branded_content: br,
+    ai_generated: $('dpAi').checked}, $('btnPost'));
 };
 boot();
 </script>

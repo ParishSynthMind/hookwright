@@ -249,6 +249,8 @@ class App:
                     "disclose_commercial": disclose,
                     "your_brand": disclose and body.get("your_brand") is True,
                     "branded_content": disclose and body.get("branded_content") is True}
+        if "ai_generated" in body:      # the creator's own choice on the page wins over the brief
+            settings["ai_generated"] = body.get("ai_generated") is True
         if settings["branded_content"] and body.get("branded_consent") is not True:
             raise QueueError(consent_line(settings).rstrip(".") + " is needed to post branded content")
         return settings

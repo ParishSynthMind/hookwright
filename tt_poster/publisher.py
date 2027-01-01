@@ -80,7 +80,7 @@ def build_post_info(cap: Caption, settings: dict, creator: Optional[CreatorInfo]
         "video_cover_timestamp_ms": int(settings.get("cover_ms", 1000)),
         "brand_content_toggle": bool(settings.get("branded_content")),
         "brand_organic_toggle": bool(settings.get("your_brand")),
-        "is_aigc": bool(ai_generated),
+        "is_aigc": bool(settings.get("ai_generated", ai_generated)),
     }
 
 
